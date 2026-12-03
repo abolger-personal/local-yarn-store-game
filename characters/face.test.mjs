@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {
   BASE_PARAMS, GEO, POSES, MOTION_DEFAULTS, createCharacter, getSpecies, speciesIds, stepMotion, setGeometryDetail,
-  placePupils, facePaintColorFor, FACE_PAINTS,
+  placePupils, facePaintColorFor, FACE_PAINTS, notice,
 } from './npc.js';
 import { aimGameCamera } from '../spinoff/stage.js';
 import './species.js';
@@ -86,6 +86,66 @@ for (const id of speciesIds()) {
   const { built: turning } = matchView('owl');
   settle(turning, POSES.rest, 3);
   assert.ok(Math.abs(turning.look.eyeYaw) > Math.abs(turning.look.yaw), 'the pupils do not lead the head');
+}
+
+// the head holds still through a small move of what it looks at, and snaps through a big one (glances off: they're random)
+{
+  const { built } = matchView('owl', { glances: false });
+  built.root.updateMatrixWorld(true);
+  const at = built.lookTarget = built.joints.head.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(3, 0, 0));
+  settle(built);
+  const held = built.look.yaw;
+  at.applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.05);
+  settle(built, POSES.rest, 30);
+  assert.ok(Math.abs(built.look.yaw - held) < 1e-4, `a small move of the target turns the head ${(built.look.yaw - held).toFixed(4)} rad`);
+  assert.ok(Math.abs(built.look.eyeYaw) > 0.03, 'a small move of the target is left to the eyes, and they do not take it');
+  at.applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.35);
+  settle(built, POSES.rest, 12);
+  assert.ok(Math.abs(built.look.yaw - held) > 0.2, `a big move of the target turns the head only ${(built.look.yaw - held).toFixed(3)} rad in 0.2 s`);
+}
+
+// a pose that wobbles the head a little (a walk) does not set the look shaking (playtest 2026-12-03)
+{
+  const { built } = matchView('owl', { glances: false });
+  built.root.updateMatrixWorld(true);
+  built.lookTarget = built.joints.head.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(3, 0, 1));
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < 360; i++) {
+    built.root.updateMatrixWorld(true);
+    stepMotion(built, { ...POSES.rest, headTilt: 0.06 * Math.sin((i / 60) * 9) }, 1 / 60, STILL);
+    if (i > 180) [lo, hi] = [Math.min(lo, built.look.yaw), Math.max(hi, built.look.yaw)];
+  }
+  assert.ok(hi - lo < 0.15, `a wobbling pose swings the look ${(hi - lo).toFixed(3)} rad`);
+}
+
+// a target straight behind a swaying body does not whip the head side to side (playtest 2026-12-03, a llama)
+{
+  const built = createCharacter(paramsOf('llama', { glances: false }), 'llama');
+  built.lookTarget = new THREE.Vector3(3 * Math.sin(3.09), 1, 3 * Math.cos(3.09));
+  let jumps = 0, was = 0;
+  for (let i = 0; i < 360; i++) {
+    built.root.rotation.y = 0.1 * Math.sin((i / 60) * 2);
+    built.root.updateMatrixWorld(true);
+    stepMotion(built, POSES.walk, 1 / 60, STILL);
+    if (i > 60 && Math.abs(built.look.yaw - was) > 0.05) jumps++;
+    was = built.look.yaw;
+  }
+  assert.equal(jumps, 0, `a target behind a swaying llama jerks its head ${jumps} times in 5 s`);
+}
+
+// noticing: a tap off to one side turns the head there for a moment, then back to the look target
+{
+  const { built } = matchView('owl', { glances: false });
+  built.root.updateMatrixWorld(true);
+  const head = built.joints.head.getWorldPosition(new THREE.Vector3());
+  built.lookTarget = head.clone().add(new THREE.Vector3(3, 0, 0));
+  settle(built);
+  const held = built.look.yaw;
+  notice(built, head.clone().add(new THREE.Vector3(2, 0, -2)));
+  settle(built, POSES.rest, 36);
+  assert.ok(Math.abs(built.look.yaw - held) > 0.3, `a tap to one side turns the head only ${(built.look.yaw - held).toFixed(3)} rad`);
+  settle(built, POSES.rest, 60);
+  assert.ok(Math.abs(built.look.yaw - held) < 0.02, `a second after a tap the head is still ${(built.look.yaw - held).toFixed(3)} rad off its target`);
 }
 
 /** Corners of a species' random ranges: all low, all high, and the two alternations. */

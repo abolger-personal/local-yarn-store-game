@@ -1653,7 +1653,7 @@ export function stepTricks(built, punch, dt) {
 // REUSE-SPEC.md §Look, the 0.0.8 art pass: every fighter wears these; ?plain on the page turns them off, to compare
 // readability in a match
 const PLAIN = typeof location !== 'undefined' && new URLSearchParams(location.search).has('plain');
-export const LOOKS = Object.freeze(Object.fromEntries(['lookAt', 'glances', 'eyeGlint', 'stillGlint', 'painterly', 'shapedFaces'].map((k) => [k, !PLAIN])));
+export const LOOKS = Object.freeze(Object.fromEntries(['lookAt', 'glances', 'headSnaps', 'eyeGlint', 'stillGlint', 'painterly', 'shapedFaces'].map((k) => [k, !PLAIN])));
 const HOLD = { gloves: addGloves, sword: addSword, scythe: addScythe, hammer: addHammer, [CANE]: addCane, [STAFF]: addStaff, [YARN_BALLS]: addYarn, [NEEDLES]: addNeedles, [MIC]: addMic, [SCISSORS]: addScissors };
 
 /** Same order as the shop's `dressedCharacter` (store/sim/cast.js): dress unmerged, then merge. @param {Fighter} f */

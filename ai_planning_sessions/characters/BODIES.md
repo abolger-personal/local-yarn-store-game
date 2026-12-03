@@ -142,6 +142,20 @@ the viewer so both eyes show).
   the pupils follow the look at that speed too (hold and snap, as a bird does, not an eased glide).
   `GLANCE` in npc.js. The TMNT game now sets a look target too (the spinoff's rule, `lookTarget` in
   spinoff/fighter.js), for the hero and the Sock Clan soldiers.
+- Head snaps (`headSnaps`, a style switch, on): built 2026-12-02 (the head still glided after the eyes
+  snapped). The head holds still till where it should look is 0.1 rad away, then snaps there at 16/s (most of
+  the way in about 0.2 s), so a moving target is followed in steps, as a bird does, and the eyes get there
+  first. Glances are the eyes' alone: a head that took half of each one looked away from what the body was
+  doing (TMNT playtest, 2026-12-02).
+  `HEAD` in npc.js; face.test.mjs checks the hold and the snap.
+  Snaps made two old wobbles into shaking (playtest 2026-12-03), both fixed: a pose's own head move now eases
+  the look out after the snap, not before; and a target more than 2 rad round (`LOOK.behind`) fades the look
+  out by straight behind, where any sway flipped which shoulder the head turned to.
+- Noticing (`notice(built, at)`): built 2026-12-02 (the cast never responded to the player). After a wait of
+  up to 0.25 s, so a crowd doesn't turn as one, a character looks at a world point for 0.7 s in place of its
+  look target, the head snapping there and the eyes first, then goes back (`NOTICE` in npc.js). Turtles in
+  Twine: every tap, for the hero and the soldiers on screen within 4 m of it. Species checker: a click on the
+  floor (not a drag to orbit), for every slot. face.test.mjs checks the turn and the return.
 - Still glint (`stillGlint`, a style switch, on): the glint sits on the eye, not the pupil, where it sits on
   a centred pupil, so the pupil slides under it as a real catchlight stays with the light.
 

@@ -3,6 +3,14 @@
 What's new in Turtles in Twine: The Sweater's Revenge, the Teenage Mitten Knitting Turtles' co-op side scroller, the
 L.Y.S. spinoff's spinoff.
 
+## Unreleased
+
+- **Eyes that look around.** Every character's eyes now glance about on their own, holding still a moment and
+  then darting somewhere new, with a blink on a big glance. The shine in each eye stays put while the pupil moves
+  under it, so the eyes look bright and wet instead of painted on.
+- **The turtles and the Sock Clan look at each other.** A hero looks at a soldier close enough to hit, or
+  where they're running to; soldiers look at the hero they're after.
+
 ## 0.0.3
 
 ### The playground

@@ -1653,7 +1653,7 @@ export function stepTricks(built, punch, dt) {
 // REUSE-SPEC.md §Look, the 0.0.8 art pass: every fighter wears these; ?plain on the page turns them off, to compare
 // readability in a match
 const PLAIN = typeof location !== 'undefined' && new URLSearchParams(location.search).has('plain');
-export const LOOKS = Object.freeze(Object.fromEntries(['lookAt', 'eyeGlint', 'painterly', 'shapedFaces'].map((k) => [k, !PLAIN])));
+export const LOOKS = Object.freeze(Object.fromEntries(['lookAt', 'glances', 'eyeGlint', 'stillGlint', 'painterly', 'shapedFaces'].map((k) => [k, !PLAIN])));
 const HOLD = { gloves: addGloves, sword: addSword, scythe: addScythe, hammer: addHammer, [CANE]: addCane, [STAFF]: addStaff, [YARN_BALLS]: addYarn, [NEEDLES]: addNeedles, [MIC]: addMic, [SCISSORS]: addScissors };
 
 /** Same order as the shop's `dressedCharacter` (store/sim/cast.js): dress unmerged, then merge. @param {Fighter} f */
@@ -1809,4 +1809,28 @@ export function entrantOf(f, built, who) {
   const tip = ({ parent, at, r }) => parent.localToWorld(new THREE.Vector3(...at)).distanceTo(chest) + r;
   const look = team === 'heroes' ? { dough: HERO_DOUGH, frosting: f.params.bodyColor, stripe: false } : BAD_DONUT;
   return { id, team, height: size.y, width: built.root.userData.across, reach: Math.max(...gloveAnchors(built).map(tip)), look, hands: f.look.hands, trick: f.look.trick, ...(dummy && { dummy }) };
+}
+
+/** @typedef {import('./match.js').FighterState} FighterState */
+// BODIES.md §Look-at: a foe this close (m, flat) is one you could hit; a destination this close is reached (the
+// snapshot keeps it after arrival, for footprints)
+const LOOK_STRIKE = 1.5, LOOK_ARRIVED = 0.3;
+
+/** The nearest foe in play, or null. @param {FighterState} f @param {FighterState[]} all */
+function nearestFoe(f, all) {
+  let best = null, far = Infinity;
+  for (const o of all) {
+    const d = o.team !== f.team && !o.respawn ? Math.hypot(o.x - f.x, o.z - f.z) : Infinity;
+    if (d < far) { best = o; far = d; }
+  }
+  return far <= LOOK_STRIKE ? best : null;
+}
+
+/** BODIES.md §Look-at: at the nearest foe within striking distance, else level toward where it's heading till it
+ * arrives, else ahead. @param {FighterState} f @param {FighterState[]} fighters */
+export function lookTarget(m, f, fighters) {
+  const foe = nearestFoe(f, fighters), at = (m.lookAt ??= new THREE.Vector3());
+  if (foe) return at.set(foe.x, foe.y + foe.height * 0.8, foe.z);
+  const t = f.target, going = t && Math.hypot(t.x - f.x, t.z - f.z) > LOOK_ARRIVED;
+  return going ? at.set(t.x, f.y + f.height * 0.8, t.z) : null;
 }

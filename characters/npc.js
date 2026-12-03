@@ -94,7 +94,9 @@ export const BASE_PARAMS = Object.freeze({
   eyeClearcoat:  0.70,
 
   lookAt:        true,
+  glances:       true,
   eyeGlint:      true,
+  stillGlint:    true,
   shapedFaces:   true,
   facePaint:     'none',
   facePaintSize: 1.00,
@@ -536,8 +538,16 @@ function buildPupil(side, P, mat, { squash, depth }) {
   const pupil = joint(new THREE.Group(), `${sideName(side)}Pupil`);
   pupil.position.z = depth * 0.6 + P.pupilDepth;
   pupil.add(part(GEO.sphere, mat.pupil, { scale: [pupilR, pupilR * squash, pupilR * 0.72] }));
-  if (P.eyeGlint) pupil.add(buildGlint(P, mat, pupilR, squash));
+  if (P.eyeGlint && !P.stillGlint) pupil.add(buildGlint(P, mat, pupilR, squash));
   return pupil;
+}
+
+/** BODIES.md §Face: a still glint is a reflection of the key light, so it stays on the eye and the pupil slides
+ * under it; seated where it sits on a centred pupil. */
+function stillGlint(P, mat, squash, pupil) {
+  const glint = buildGlint(P, mat, P.eyeRadius * P.pupilScale, squash);
+  glint.position.z += pupil.position.z;
+  return glint;
 }
 
 const REACH_STEPS = 24;
@@ -570,6 +580,7 @@ function buildEye(side, P, mat, placement) {
   group.add(part(GEO.sphere, mat.eye, { scale: [P.eyeRadius, P.eyeRadius * squash, depth] }));
   const pupil = buildPupil(side, P, mat, { squash, depth });
   group.add(pupil);
+  if (P.eyeGlint && P.stillGlint) group.add(stillGlint(P, mat, squash, pupil));
   return { group, pupil, rest: pupil.position.z, depth, r: P.eyeRadius, ry: P.eyeRadius * squash, room: pupilRoom(P, placement, group.position) };
 }
 
@@ -1317,6 +1328,30 @@ function lookAim(built) {
   return _aim;
 }
 
+// The eyes are never still for long: they hold a spot `hold` seconds, then jump (at `snap`/s, done in about
+// 0.08 s) to a new one, `near` rad round what they look at or `far` round straight ahead; a jump past `blinkPast`
+// rad blinks on the way (playtest 2026-12-02: the felted cast looked vacant, the 2D owl and mice didn't)
+const GLANCE = Object.freeze({ hold: [0.6, 2.5], near: [0.12, 0.06], far: [0.35, 0.15], snap: 40, blinkPast: 0.2, blink: 0.12 });
+const NO_GLANCE = Object.freeze({ yaw: 0, pitch: 0 });
+const spread = (r) => (Math.random() * 2 - 1) * r;
+
+/** Where the eyes have glanced to, on top of the look; blinks `out` on a long jump. */
+function glanceLayer(built, out, dt, looking) {
+  if (built.params.glances === false) return NO_GLANCE;
+  const s = (built.glance ??= { t: Math.random() * GLANCE.hold[1], yaw: 0, pitch: 0, blink: 0 });
+  s.t -= dt;
+  if (s.t < 0) {
+    const [yaw, pitch] = looking ? GLANCE.near : GLANCE.far, was = s.yaw;
+    Object.assign(s, { t: GLANCE.hold[0] + Math.random() * (GLANCE.hold[1] - GLANCE.hold[0]), yaw: spread(yaw), pitch: spread(pitch) });
+    if (Math.abs(s.yaw - was) > GLANCE.blinkPast) s.blink = GLANCE.blink;
+  }
+  if (s.blink > 0) {
+    out.blink = Math.max(out.blink ?? 0, Math.sin((1 - s.blink / GLANCE.blink) * Math.PI));
+    s.blink -= dt;
+  }
+  return s;
+}
+
 /**
  * BODIES.md §Look-at: turns the head toward `built.lookTarget` on top of the pose, eased; a channel the pose sets
  * itself (a dance's head turn, a head shake) blends the look out of that channel. The pupils glance ahead.
@@ -1331,8 +1366,10 @@ function lookLayer(built, out, target, dt) {
   s.pitch += (pitch - s.pitch) * k;
   out.headYaw += s.yaw;
   out.headPitch += s.pitch;
-  s.eyeYaw += ((aim ? clampTo(aim.yaw - out.headYaw, LOOK.eyes) * w : 0) - s.eyeYaw) * e;
-  s.eyePitch += ((aim ? clampTo(aim.pitch - out.headPitch, LOOK.eyes) * w : 0) - s.eyePitch) * e;
+  const g = glanceLayer(built, out, dt, aim !== null);
+  const snap = built.params.glances === false ? e : 1 - Math.exp(-GLANCE.snap * dt);
+  s.eyeYaw += ((aim ? clampTo(aim.yaw - out.headYaw, LOOK.eyes) * w : 0) + g.yaw - s.eyeYaw) * snap;
+  s.eyePitch += ((aim ? clampTo(aim.pitch - out.headPitch, LOOK.eyes) * w : 0) + g.pitch - s.eyePitch) * snap;
 }
 
 /** Slides each pupil over its white toward where the eyes look, kept on the white's surface. */

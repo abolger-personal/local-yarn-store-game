@@ -4,6 +4,11 @@ What's new in L.Y.S. — Local Yarn Store. [Play it here.](https://abolger-perso
 
 ## Unreleased
 
+### Characters
+- **Eyes that look around.** Every character's eyes now glance about on their own, holding still a moment and
+  then darting somewhere new, with a blink on a big glance. The shine in each eye stays put while the pupil moves
+  under it, so the eyes look bright and wet instead of painted on.
+
 ### Fixes
 - A name with a quotation mark in it no longer breaks the puzzle bench's pickers: text shown in the
   shop is escaped the same way everywhere.

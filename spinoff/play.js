@@ -8,7 +8,7 @@ import { RESPAWN_Y } from './donut-game.js';
 import { MOVES, SHOTS, SHOT_TAP, shotCharge } from './combat.js';
 import { countStrike, landHit, newCombo } from './punches.js';
 import { KICK_COMBO, shownStrike, strikeOf } from './kicks.js';
-import { BAD_DONUT, HAND_ICON, MOVE_POSES, poseShotTrick, shotTrick, badGuySets, buildFighter, entrantOf, greathammerMeshes, loadFighter, newFighter, newHands, paint, seatDrop, stepFighter, wobbleAt, wobbleHz } from './fighter.js';
+import { BAD_DONUT, HAND_ICON, MOVE_POSES, poseShotTrick, shotTrick, badGuySets, buildFighter, entrantOf, greathammerMeshes, loadFighter, lookTarget, newFighter, newHands, paint, seatDrop, stepFighter, wobbleAt, wobbleHz } from './fighter.js';
 import { confettiMats, createFx, makeShadow, placeShadow } from './fx.js';
 import { BRICK, SHELF, SHELF_WIDTH, TICK_HZ, groundOf } from './match.js';
 import { levelBefore, levelFor, matchOptions } from './levels.js';
@@ -264,29 +264,6 @@ function waiting(m, f) {
   return true;
 }
 
-// BODIES.md §Look-at: a foe this close (m, flat) is one you could hit; a destination this close is reached (the
-// snapshot keeps it after arrival, for footprints)
-const LOOK_STRIKE = 1.5, LOOK_ARRIVED = 0.3;
-
-/** The nearest foe in play, or null. @param {FighterState} f @param {FighterState[]} all */
-function nearestFoe(f, all) {
-  let best = null, far = Infinity;
-  for (const o of all) {
-    const d = o.team !== f.team && !o.respawn ? Math.hypot(o.x - f.x, o.z - f.z) : Infinity;
-    if (d < far) { best = o; far = d; }
-  }
-  return far <= LOOK_STRIKE ? best : null;
-}
-
-/** BODIES.md §Look-at: at the nearest foe within striking distance, else level toward where it's heading till it
- * arrives, else ahead. @param {FighterState} f @param {Snapshot} snap */
-function lookTarget(m, f, snap) {
-  const foe = nearestFoe(f, snap.fighters), at = (m.lookAt ??= new THREE.Vector3());
-  if (foe) return at.set(foe.x, foe.y + foe.height * 0.8, foe.z);
-  const t = f.target, going = t && Math.hypot(t.x - f.x, t.z - f.z) > LOOK_ARRIVED;
-  return going ? at.set(t.x, f.y + f.height * 0.8, t.z) : null;
-}
-
 /** @param {FighterState} f @param {Snapshot} snap */
 function drawFighter(m, f, dt, snap) {
   const { tick } = snap;
@@ -299,7 +276,7 @@ function drawFighter(m, f, dt, snap) {
   // the shot is the trick, so neither the wind-up nor its swing shows the trick of its own (playtest: two atomic balls)
   m.built.noTrick = f.move === 'charge' || Boolean(f.shooting);
   m.built.spring = sweep && SWEEP;
-  m.built.lookTarget = lookTarget(m, f, snap);
+  m.built.lookTarget = lookTarget(m, f, snap.fighters);
   stepFighter(m.built, dt, sweep ? sweep.d.pose : poseOf(m, f), speed, strike);
   danceBody(m, sweep, dt);
   carry(m, f.carrying);

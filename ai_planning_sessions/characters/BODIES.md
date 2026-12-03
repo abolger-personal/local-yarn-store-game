@@ -135,6 +135,16 @@ the viewer so both eyes show).
   turns to 41°; eye pixels owl 104+31 → 168+106, llama 159+41 → 175+87, lion 74+18 → 113+65
   (`face.test.mjs`).
 
+- Glances (`glances`, a style switch, on): built 2026-12-02 (the designer: the felted cast looked vacant,
+  neither waiting on you nor busy with their own business, where the 2D owl and mice did not). The eyes hold
+  a spot 0.6 to 2.5 s, then jump to a new one in about 0.08 s: within 0.12 rad (0.06 up and down) of the
+  look target, or 0.35 (0.15) round straight ahead with none; a jump past 0.2 rad blinks. With glances on,
+  the pupils follow the look at that speed too (hold and snap, as a bird does, not an eased glide).
+  `GLANCE` in npc.js. The TMNT game now sets a look target too (the spinoff's rule, `lookTarget` in
+  spinoff/fighter.js), for the hero and the Sock Clan soldiers.
+- Still glint (`stillGlint`, a style switch, on): the glint sits on the eye, not the pupil, where it sits on
+  a centred pupil, so the pupil slides under it as a real catchlight stays with the light.
+
 ## Face
 
 Built 2026-11-04 (the same plate: a hot face, a glint in each eye).

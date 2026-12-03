@@ -25,7 +25,9 @@ const partnerOf = (id) => SLOTS[slotIndex(id) ^ 1] ?? SLOTS[slotIndex(id) - 1];
 // game's, spinoff/fighter.js LOOKS); `live` switches take effect on the next frame, the rest rebuild the slots
 const STYLE_SWITCHES = Object.freeze([
   { key: 'lookAt', name: 'look-at', live: true },
+  { key: 'glances', name: 'glances', live: true },
   { key: 'eyeGlint', name: 'eye glint' },
+  { key: 'stillGlint', name: 'glint stays, pupil slides' },
   { key: 'painterly', name: 'painterly' },
   { key: 'shapedFaces', name: 'shaped faces' },
 ]);

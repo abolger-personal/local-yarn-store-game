@@ -3,7 +3,7 @@ import { stepGlitter } from '../characters/glitter.js';
 import { DANCES, POSES, holdMiddle, makeDance, placeDancer, setGeometryDetail, stepDance } from '../characters/npc.js';
 import { MATCH, MOVES } from '../spinoff/combat.js';
 import { KEYS, attachControls, createControls } from '../spinoff/controls.js';
-import { MOVE_POSES, entrantOf, stepFighter } from '../spinoff/fighter.js';
+import { MOVE_POSES, entrantOf, lookTarget, stepFighter } from '../spinoff/fighter.js';
 import { makeShadow, placeShadow } from '../spinoff/fx.js';
 import { KICK_COMBO, shownStrike, strikeOf } from '../spinoff/kicks.js';
 import { TICK_HZ } from '../spinoff/match.js';
@@ -148,8 +148,9 @@ function standPose(f) {
   return f.onGround || (using && using.step !== tipStep) ? POSES.rest : MOVE_POSES.air;
 }
 
+const heroLook = {}; // lookTarget's spare vector for the hero
 /** The hero where the sim has it, turned toward where it faces, walking, in the air, punching, kicking, spinning. */
-function drawHero(f, dt, tick) {
+function drawHero(f, dt, tick, fighters) {
   yaw += (((Math.PI / 2 - f.facing - yaw + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI) * Math.min(1, dt * 14);
   g.position.set(f.x, f.y + standing(f, dt, tick), f.z);
   g.rotation.set(0, yaw + (f.turn === 'spin' ? stompTurn(f) : 0), 0);
@@ -157,6 +158,7 @@ function drawHero(f, dt, tick) {
   if (f.turn === 'flip' && stompTurn(f)) holdMiddle(g, f.height / 2, (o) => o.rotateX(-stompTurn(f)));
   const speed = f.onGround ? Math.hypot(f.vx, f.vz) : 0, sweep = sweepFrame(f) ?? dismountFrame(f, tick);
   /** @type {any} */ (built).spring = sweep && DANCES[sweep.perf.name];
+  /** @type {any} */ (built).lookTarget = lookTarget(heroLook, f, fighters);
   stepFighter(built, dt, sweep?.d.pose ?? standPose(f), speed, strikeNow(f, tick));
   danceBody(sweep, dt);
   placeShadow(solid, shadow, f, 0.42);
@@ -308,12 +310,13 @@ function flySock(s, f, dt) {
   s.body.position.set(mix(was.x, f.x, k), mix(was.y, f.y, k) + 4 * FLY.high * k * (1 - k), mix(was.z, f.z, k));
   s.body.rotation.x = -k * 2 * Math.PI;
 }
-function drawSock(s, f, dt) {
+function drawSock(s, f, dt, fighters) {
   const away = f.respawn > 0;
   s.body.position.set(f.x, f.y, f.z);
   s.body.rotation.set(0, away ? 0 : Math.PI / 2 - f.facing, 0);
   if (s.flew) flySock(s, f, dt);
   s.shown = shownStrike(s.shown, f.move === 'punch' ? strikeOf('punch', 0, f.facing, f.step) : null);
+  s.built.lookTarget = away ? null : lookTarget(s, f, fighters);
   const pose = away ? SAD : MOVE_POSES[f.move] ?? (f.onGround ? POSES.rest : MOVE_POSES.air);
   stepFighter(s.built, dt, pose, away || !f.onGround ? 0 : Math.hypot(f.vx, f.vz), s.shown);
 }
@@ -322,7 +325,7 @@ function drawSocks(fighters, dt, x) {
   for (const s of socks) {
     const f = fighters.find((o) => o.id === s.id);
     s.body.visible = Math.abs(f.x - x) < SOCK_SEEN;
-    if (s.body.visible) drawSock(s, f, dt);
+    if (s.body.visible) drawSock(s, f, dt, fighters);
   }
 }
 
@@ -384,7 +387,7 @@ stage.run((dt) => {
     snap = SIM.snapshot(state);
   }
   const f = snap.fighters.find((o) => o.id === ME);
-  drawHero(f, dt, snap.tick);
+  drawHero(f, dt, snap.tick, snap.fighters);
   drawSocks(snap.fighters, dt, f.x);
   sway(swaying(f), snap.tick / TICK_HZ);
   pizzaTime(snap.tick / TICK_HZ, eaten, pieEaten);

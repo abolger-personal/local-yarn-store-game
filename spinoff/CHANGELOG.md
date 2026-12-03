@@ -7,6 +7,7 @@ What's new in Donut Fighters, the L.Y.S. spinoff.
 - **Eyes that look around.** Every character's eyes now glance about on their own, holding still a moment and
   then darting somewhere new, with a blink on a big glance. The shine in each eye stays put while the pupil moves
   under it, so the eyes look bright and wet instead of painted on.
+- **Heads that move like a bird's.** A head holds still, then snaps round to what it's watching, eyes first.
 
 ## 0.0.9 — 2026-11-09: A turtle, a dragon and the first generated level
 

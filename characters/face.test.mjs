@@ -88,6 +88,22 @@ for (const id of speciesIds()) {
   assert.ok(Math.abs(turning.look.eyeYaw) > Math.abs(turning.look.yaw), 'the pupils do not lead the head');
 }
 
+// the head holds still through a small move of what it looks at, and snaps through a big one (glances off: they're random)
+{
+  const { built } = matchView('owl', { glances: false });
+  built.root.updateMatrixWorld(true);
+  const at = built.lookTarget = built.joints.head.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(3, 0, 0));
+  settle(built);
+  const held = built.look.yaw;
+  at.applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.05);
+  settle(built, POSES.rest, 30);
+  assert.ok(Math.abs(built.look.yaw - held) < 1e-4, `a small move of the target turns the head ${(built.look.yaw - held).toFixed(4)} rad`);
+  assert.ok(Math.abs(built.look.eyeYaw) > 0.03, 'a small move of the target is left to the eyes, and they do not take it');
+  at.applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.35);
+  settle(built, POSES.rest, 12);
+  assert.ok(Math.abs(built.look.yaw - held) > 0.2, `a big move of the target turns the head only ${(built.look.yaw - held).toFixed(3)} rad in 0.2 s`);
+}
+
 /** Corners of a species' random ranges: all low, all high, and the two alternations. */
 function corners(id) {
   const ranges = Object.entries(getSpecies(id).randomRanges);

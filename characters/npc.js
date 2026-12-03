@@ -95,6 +95,7 @@ export const BASE_PARAMS = Object.freeze({
 
   lookAt:        true,
   glances:       true,
+  headSnaps:     true,
   eyeGlint:      true,
   stillGlint:    true,
   shapedFaces:   true,
@@ -1352,18 +1353,34 @@ function glanceLayer(built, out, dt, looking) {
   return s;
 }
 
+// The head moves as a bird's does: it holds still till where it should look is `step` rad away, then snaps there
+// at `snap`/s (most of the way in about 0.2 s), the eyes getting there first. Glances are the eyes' alone
+// (playtest 2026-12-02: the head glided; a head that glanced too looked away from what the body was doing)
+const HEAD = Object.freeze({ step: 0.1, snap: 16 });
+
+/** Moves the head's goal to (`yaw`, `pitch`) when it should; the share of the way to it the head goes this frame. */
+function headStep(built, s, yaw, pitch, dt) {
+  const snaps = built.params.headSnaps !== false;
+  if (!snaps || Math.abs(yaw - s.goalYaw) > HEAD.step || Math.abs(pitch - s.goalPitch) > HEAD.step) {
+    s.goalYaw = yaw;
+    s.goalPitch = pitch;
+  }
+  return 1 - Math.exp(-(snaps ? HEAD.snap : LOOK.head) * dt);
+}
+
 /**
  * BODIES.md §Look-at: turns the head toward `built.lookTarget` on top of the pose, eased; a channel the pose sets
  * itself (a dance's head turn, a head shake) blends the look out of that channel. The pupils glance ahead.
  */
 function lookLayer(built, out, target, dt) {
-  const s = (built.look ??= { yaw: 0, pitch: 0, eyeYaw: 0, eyePitch: 0 });
+  const s = (built.look ??= { yaw: 0, pitch: 0, eyeYaw: 0, eyePitch: 0, goalYaw: 0, goalPitch: 0 });
   const aim = lookAim(built), w = aim ? aim.upright : 0;
-  const yaw = aim ? clampTo(aim.yaw, LOOK.yaw) * w * clear(target.headYaw) * clear(target.headTilt) : 0;
-  const pitch = aim ? clampTo(aim.pitch, LOOK.pitch) * w * clear(target.headPitch) : 0;
-  const k = 1 - Math.exp(-LOOK.head * dt), e = 1 - Math.exp(-LOOK.glance * dt);
-  s.yaw += (yaw - s.yaw) * k;
-  s.pitch += (pitch - s.pitch) * k;
+  const gateYaw = clear(target.headYaw) * clear(target.headTilt), gatePitch = clear(target.headPitch);
+  const yaw = aim ? clampTo(aim.yaw, LOOK.yaw) * w * gateYaw : 0;
+  const pitch = aim ? clampTo(aim.pitch, LOOK.pitch) * w * gatePitch : 0;
+  const k = headStep(built, s, yaw, pitch, dt), e = 1 - Math.exp(-LOOK.glance * dt);
+  s.yaw += (s.goalYaw - s.yaw) * k;
+  s.pitch += (s.goalPitch - s.pitch) * k;
   out.headYaw += s.yaw;
   out.headPitch += s.pitch;
   const g = glanceLayer(built, out, dt, aim !== null);

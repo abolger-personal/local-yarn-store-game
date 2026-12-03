@@ -142,6 +142,12 @@ the viewer so both eyes show).
   the pupils follow the look at that speed too (hold and snap, as a bird does, not an eased glide).
   `GLANCE` in npc.js. The TMNT game now sets a look target too (the spinoff's rule, `lookTarget` in
   spinoff/fighter.js), for the hero and the Sock Clan soldiers.
+- Head snaps (`headSnaps`, a style switch, on): built 2026-12-02 (the head still glided after the eyes
+  snapped). The head holds still till where it should look is 0.1 rad away, then snaps there at 16/s (most of
+  the way in about 0.2 s), so a moving target is followed in steps, as a bird does, and the eyes get there
+  first. Glances are the eyes' alone: a head that took half of each one looked away from what the body was
+  doing (TMNT playtest, 2026-12-02).
+  `HEAD` in npc.js; face.test.mjs checks the hold and the snap.
 - Still glint (`stillGlint`, a style switch, on): the glint sits on the eye, not the pupil, where it sits on
   a centred pupil, so the pupil slides under it as a real catchlight stays with the light.
 

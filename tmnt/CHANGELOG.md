@@ -11,6 +11,8 @@ L.Y.S. spinoff's spinoff.
 - **Heads that move like a bird's.** A head holds still, then snaps round to what it's watching, eyes first.
 - **The turtles and the Sock Clan look at each other.** A hero looks at a soldier close enough to hit, or
   where they're running to; soldiers look at the hero they're after.
+- **They notice you.** Tap the ground and your turtle glances at the spot, and so do any soldiers nearby,
+  for a moment before going back to what they were doing.
 
 ## 0.0.3
 

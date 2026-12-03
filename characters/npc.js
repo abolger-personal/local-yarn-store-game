@@ -1309,22 +1309,44 @@ export function applyPose(built, pose) {
   groundCharacter(built, pose);
 }
 
-// BODIES.md §Look-at: the head turns this far at most (3/4 on to a side-on body); the pupils take the rest
-const LOOK = Object.freeze({ yaw: 0.8, pitch: 0.35, eyes: 1.0, head: 5, glance: 18, gate: 0.1 });
+// BODIES.md §Look-at: the head turns this far at most (3/4 on to a side-on body); the pupils take the rest.
+// A target more than `behind` rad round fades the look out by straight behind, where its side flips with any sway
+// (playtest 2026-12-03: a foe behind set the head whipping side to side)
+const LOOK = Object.freeze({ yaw: 0.8, pitch: 0.35, eyes: 1.0, head: 5, glance: 18, gate: 0.1, behind: 2 });
 const _lookTo = new THREE.Vector3(), _lookUp = new THREE.Vector3(), _lookQ = new THREE.Quaternion();
-const _aim = { yaw: 0, pitch: 0, upright: 0 };
+const _aim = { yaw: 0, pitch: 0, w: 0 };
 const clampTo = (v, lim) => Math.max(-lim, Math.min(lim, v));
 const clear = (v) => Math.max(0, 1 - Math.abs(v ?? 0) / LOOK.gate);
 
-/** `built.lookTarget` (a world point) as yaw and pitch from the head in the body's frame, or null. */
-function lookAim(built) {
-  const { lookTarget, params, joints, root } = built;
+// Noticing (playtest 2026-12-02: the cast never responded to the player): after a wait of up to `react` s, so
+// a crowd doesn't turn as one, a character looks at the spot for `hold` s, then back at its own look target
+const NOTICE = Object.freeze({ react: 0.25, hold: 0.7 });
+
+/** `built` glances at world point `at` for a moment (a tap near it), then goes back to what it was looking at. */
+export function notice(built, at) {
+  built.noticed = { at: at.clone(), wait: Math.random() * NOTICE.react, t: NOTICE.hold };
+}
+
+/** What `built` looks at this frame: a spot it is noticing, else its look target; counts the notice down. */
+function lookingAt(built, dt) {
+  const n = built.noticed;
+  if (!n) return built.lookTarget;
+  if (n.wait > 0) n.wait -= dt;
+  else n.t -= dt;
+  if (n.t <= 0) built.noticed = null;
+  return n.wait <= 0 && n.t > 0 ? n.at : built.lookTarget;
+}
+
+/** What `built` looks at (a world point) as yaw and pitch from the head in the body's frame, or null. */
+function lookAim(built, dt) {
+  const { params, joints, root } = built, lookTarget = lookingAt(built, dt);
   if (!lookTarget || params.lookAt === false || !joints.head) return null;
   joints.head.getWorldPosition(_lookTo).sub(lookTarget).negate();
   root.getWorldQuaternion(_lookQ).invert();
   _lookTo.applyQuaternion(_lookQ);
-  _aim.upright = Math.min(1, Math.max(0, (_lookUp.set(0, 1, 0).applyQuaternion(_lookQ).y - 0.5) / 0.4));
   _aim.yaw = Math.atan2(_lookTo.x, _lookTo.z);
+  const upright = (_lookUp.set(0, 1, 0).applyQuaternion(_lookQ).y - 0.5) / 0.4, ahead = (Math.PI - Math.abs(_aim.yaw)) / (Math.PI - LOOK.behind);
+  _aim.w = Math.min(1, Math.max(0, upright), Math.max(0, ahead));
   _aim.pitch = Math.atan2(-_lookTo.y, Math.hypot(_lookTo.x, _lookTo.z));
   return _aim;
 }
@@ -1373,14 +1395,17 @@ function headStep(built, s, yaw, pitch, dt) {
  * itself (a dance's head turn, a head shake) blends the look out of that channel. The pupils glance ahead.
  */
 function lookLayer(built, out, target, dt) {
-  const s = (built.look ??= { yaw: 0, pitch: 0, eyeYaw: 0, eyePitch: 0, goalYaw: 0, goalPitch: 0 });
-  const aim = lookAim(built), w = aim ? aim.upright : 0;
-  const gateYaw = clear(target.headYaw) * clear(target.headTilt), gatePitch = clear(target.headPitch);
-  const yaw = aim ? clampTo(aim.yaw, LOOK.yaw) * w * gateYaw : 0;
-  const pitch = aim ? clampTo(aim.pitch, LOOK.pitch) * w * gatePitch : 0;
-  const k = headStep(built, s, yaw, pitch, dt), e = 1 - Math.exp(-LOOK.glance * dt);
-  s.yaw += (s.goalYaw - s.yaw) * k;
-  s.pitch += (s.goalPitch - s.pitch) * k;
+  const s = (built.look ??= { yaw: 0, pitch: 0, eyeYaw: 0, eyePitch: 0, goalYaw: 0, goalPitch: 0, headYaw: 0, headPitch: 0, gateYaw: 1, gatePitch: 1 });
+  const aim = lookAim(built, dt), w = aim ? aim.w : 0;
+  const yaw = aim ? clampTo(aim.yaw, LOOK.yaw) * w : 0, pitch = aim ? clampTo(aim.pitch, LOOK.pitch) * w : 0;
+  const k = headStep(built, s, yaw, pitch, dt), e = 1 - Math.exp(-LOOK.glance * dt), blend = 1 - Math.exp(-LOOK.head * dt);
+  s.headYaw += (s.goalYaw - s.headYaw) * k;
+  s.headPitch += (s.goalPitch - s.headPitch) * k;
+  // the blend out is eased and comes after the snap: a walk's head wobble set it shaking (playtest 2026-12-03)
+  s.gateYaw += (clear(target.headYaw) * clear(target.headTilt) - s.gateYaw) * blend;
+  s.gatePitch += (clear(target.headPitch) - s.gatePitch) * blend;
+  s.yaw = s.headYaw * s.gateYaw;
+  s.pitch = s.headPitch * s.gatePitch;
   out.headYaw += s.yaw;
   out.headPitch += s.pitch;
   const g = glanceLayer(built, out, dt, aim !== null);

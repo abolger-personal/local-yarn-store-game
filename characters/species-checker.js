@@ -4,7 +4,7 @@ import {
   TONE_MAPPING, POSES, GEO_DETAIL, BUILD, BASE_PARAMS,
   createCharacter, applyPose, setViewMode, disposeCharacter,
   setGeometryDetail, getSpecies, speciesList, slugify, shareRandomParams, applyPreset, BASE_GUI, GUI_SECTIONS,
-  resetMotion, DANCES, DANCE_NAMES,
+  resetMotion, DANCES, DANCE_NAMES, notice,
 } from './npc.js';
 import { addGround, addLights, cameraKeys, frameObjects, makeViewer, onKeys } from './viewer.js';
 import { danceSlots, freshParams, nextDance, randomOpts, stepSlot } from './slot-motion.js';
@@ -66,6 +66,18 @@ addLights(scene, { near: 0.5, far: 14, left: -2, right: 2, top: 2, bottom: -2 })
 const ground = addGround(scene, 2.6);
 
 const built = Object.fromEntries(SLOTS.map((id) => [id, null]));
+
+// BODIES.md §Look-at, noticing: a click (not a drag to orbit) on the floor and every slot glances at the spot
+const CLICK_PX = 6, FLOOR = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const _click = new THREE.Raycaster(), _floorAt = new THREE.Vector3();
+let pressed = null;
+renderer.domElement.addEventListener('pointerdown', (e) => { pressed = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (!pressed || Math.hypot(e.clientX - pressed[0], e.clientY - pressed[1]) > CLICK_PX) return;
+  const box = renderer.domElement.getBoundingClientRect();
+  _click.setFromCamera(new THREE.Vector2(((e.clientX - box.left) / box.width) * 2 - 1, 1 - ((e.clientY - box.top) / box.height) * 2), camera);
+  if (_click.ray.intersectPlane(FLOOR, _floorAt)) SLOTS.forEach((id) => built[id] && notice(built[id], _floorAt));
+});
 
 function slotX(id) {
   return (2 * slotIndex(id) - (SLOTS.length - 1)) * state.spacing;

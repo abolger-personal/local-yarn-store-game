@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { stepGlitter } from '../characters/glitter.js';
-import { DANCES, POSES, holdMiddle, makeDance, placeDancer, setGeometryDetail, stepDance } from '../characters/npc.js';
+import { DANCES, POSES, holdMiddle, makeDance, notice, placeDancer, setGeometryDetail, stepDance } from '../characters/npc.js';
 import { MATCH, MOVES } from '../spinoff/combat.js';
 import { KEYS, attachControls, createControls } from '../spinoff/controls.js';
 import { MOVE_POSES, entrantOf, lookTarget, stepFighter } from '../spinoff/fighter.js';
@@ -329,6 +329,18 @@ function drawSocks(fighters, dt, x) {
   }
 }
 
+// BODIES.md §Look-at, noticing: the hero, and the soldiers on screen this near a tap (m, flat), glance at it
+const NOTICE_NEAR = 4;
+function noticeTap(tap, fighters) {
+  if (!tap) return;
+  const at = new THREE.Vector3(tap.x, tap.y ?? 0, tap.z);
+  notice(/** @type {any} */ (built), at);
+  for (const s of socks) {
+    const f = fighters.find((o) => o.id === s.id);
+    if (s.body.visible && f && !(f.respawn > 0) && Math.hypot(f.x - tap.x, f.z - tap.z) < NOTICE_NEAR) notice(s.built, at);
+  }
+}
+
 /** After each tick: onto and along the equipment, the bridge rocking, and never off the front or back of the band.
  *  @param {any} input this tick's, from the controls */
 function afterTick(input) {
@@ -339,6 +351,7 @@ function afterTick(input) {
   using ??= getOn(f) || null;
   if (using && !using.step(f, using.k)) getOff();
   steer(f, input.target);
+  noticeTap(cmd.tap, state.fighters);
   sockTick();
   rockBridge(f);
   eat(f);
